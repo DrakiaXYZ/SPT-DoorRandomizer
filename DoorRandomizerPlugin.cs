@@ -1,21 +1,28 @@
-﻿using SPT.Reflection.Patching;
-using BepInEx;
+﻿using BepInEx;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using DrakiaXYZ.DoorRandomizer.VersionChecker;
 using EFT;
-using System;
+using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using System.Reflection;
 
 namespace DrakiaXYZ.DoorRandomizer
 {
-    [BepInPlugin("xyz.drakia.doorrandomizer", "DrakiaXYZ-DoorRandomizer", "1.8.0")]
-    [BepInDependency("com.SPT.core", "4.1.0")]
-    public class DoorRandomizerPlugin : BaseUnityPlugin
+    [BepInPlugin("xyz.drakia.doorrandomizer", "DrakiaXYZ-DoorRandomizer", "1.9.0")]
+    [BepInDependency("com.sptushonka.core", "~5.0.0")]
+    public class DoorRandomizerPlugin : BasePlugin
     {
-        private void Awake()
+        internal static ManualLogSource LogSource { get; private set; }
+
+        public override void Load()
         {
-            if (!TarkovVersion.CheckEftVersion(Logger, Info, Config))
+            LogSource = Log;
+
+            if (!TarkovVersion.CheckEftVersion(Log, MetadataHelper.GetMetadata(this), Config))
             {
-                throw new Exception($"Invalid EFT Version");
+                // Don't throw here, BepInEx 6 drops a plugin that throws in Load and the config menu error would never be shown
+                return;
             }
 
             new DoorRandomizerPatch().Enable();
@@ -26,7 +33,7 @@ namespace DrakiaXYZ.DoorRandomizer
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(GameWorld).GetMethod(nameof(GameWorld.OnGameStarted));
+            return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted));
         }
 
         [PatchPrefix]
